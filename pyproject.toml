@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "diagram-scribe"
-version = "0.1.0"
+version = "0.1.1"
 description = "Turn natural language descriptions into Excalidraw diagrams"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -46,6 +46,9 @@ diagram-scribe = "diagram_scribe.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/diagram_scribe"]
+
+[tool.hatch.build.targets.sdist]
+exclude = [".claude/", ".env", ".venv/"]
 
 [tool.pytest.ini_options]
 markers = [
