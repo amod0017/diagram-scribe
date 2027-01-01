@@ -1,36 +1,73 @@
 name: Publish to PyPI
 
+# Releases are built here, on a clean copy of the repo, never on a laptop.
+# Pull requests run the same build and checks, but never publish.
 on:
   release:
     types: [published]
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
+      - name: Check the release tag matches the version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if [ "${TAG#v}" != "$VERSION" ]; then
+            echo "Release tag '$TAG' does not match pyproject.toml version '$VERSION'."
+            exit 1
+          fi
+
       - name: Install build tools
-        run: pip install build
+        run: pip install build twine
 
       - name: Build package
         run: python -m build
+
+      - name: Check package metadata
+        run: twine check --strict dist/*
+
+      - name: Stop if local or secret files got in
+        run: python .github/scripts/check_dist.py dist/
+
+      - name: Scan the package for keys
+        run: |
+          mkdir -p unpacked
+          for f in dist/*.tar.gz; do tar xzf "$f" -C unpacked; done
+          for f in dist/*.whl; do python -m zipfile -e "$f" unpacked/wheel; done
+          docker run --rm -v "$PWD:/repo:ro" -w /repo zricethezav/gitleaks:v8.30.1 \
+            dir unpacked --config .gitleaks.toml --redact --no-banner --exit-code 1
 
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
 
   publish:
     needs: build
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
-    environment: pypi
+    environment:
+      name: pypi
+      url: https://pypi.org/p/diagram-scribe
     permissions:
-      id-token: write
+      id-token: write  # lets PyPI confirm this run is really from this repo; no token is stored
 
     steps:
       - uses: actions/download-artifact@v4
