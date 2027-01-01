@@ -11,6 +11,8 @@ build/
 .venv/
 venv/
 .env
+.env.*
+!.env.example
 .pytest_cache/
 
 # Generated docs

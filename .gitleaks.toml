@@ -1,0 +1,21 @@
+# Settings for the secret scan that runs before every PyPI release.
+# Start from gitleaks' built-in rules.
+[extend]
+useDefault = true
+
+# The bundled Mermaid converter is third-party minified JavaScript. Its
+# CSS tokenizer has names like "bad-string-token" that look like API keys
+# to the generic rule. Skip only that one rule, only in that one file;
+# every specific rule (OpenRouter, Anthropic, AWS, and so on) still runs.
+[[allowlists]]
+description = "Minified third-party bundle trips the generic key rule"
+targetRules = ["generic-api-key"]
+paths = ['''mermaid_to_excalidraw\.bundle\.js$''']
+
+# gitleaks has no built-in OpenRouter rule, so add one. It runs everywhere,
+# the bundle included.
+[[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API key"
+regex = '''sk-or-v1-[a-f0-9]{64}'''
+keywords = ["sk-or-v1-"]
